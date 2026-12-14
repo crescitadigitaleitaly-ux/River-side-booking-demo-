@@ -1,0 +1,14 @@
+const L=require('./lib');
+const who={name:'Sofia Martin',email:'sofia.martin@example.com',msg:'Hello, can I bring my vaccination records to the appointment, or should I email them first?'};
+(async()=>{const b=await L.browser();const c=await L.ctx(b,false);const p=await c.newPage();
+ L.log('Step 1: I send a test message from the contact form, like a patient would.');
+ await L.fillContact(p,who);await L.shot(p,'03-step1_form-filled');
+ await p.click('#contact-form button[type=submit]');await p.waitForLoadState('networkidle');
+ await p.locator('.rh-notice').scrollIntoViewIfNeeded();await p.evaluate(()=>window.scrollBy(0,-120));await L.shot(p,'03-step1_form-says-sent');
+ L.log('Step 1: The form says "Thank you, your request has been sent."');
+ await p.waitForTimeout(2000);await L.inbox(p,'03-step2_inbox-empty',false);
+ L.log('Step 2: The clinic inbox is empty: no email arrived.');
+ await L.login(p);await p.goto(L.BASE+'/wp-admin/edit.php?post_type=rh_request',{waitUntil:'networkidle'});await L.shot(p,'03-step3_requests-saved');
+ L.log('Step 3: In WordPress > Requests the messages are saved (3 during the fault). So the form works; the email sending is what broke.');
+ await c.storageState({path:'/home/user/lab02/kit/admin-state.json'});
+ await b.close();})();

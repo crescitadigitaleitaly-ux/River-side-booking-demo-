@@ -1,0 +1,10 @@
+const L=require('./lib');(async()=>{const b=await L.browser();const c=await b.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:900},reducedMotion:'reduce',storageState:'/home/user/lab02/kit/admin-state.json'});const p=await c.newPage();
+await p.goto(L.BASE+'/wp-admin/admin.php?page=wp-mail-smtp-tools&tab=test',{waitUntil:'networkidle'});
+await p.click('button[type=submit]:has-text("Send Email")');await p.waitForLoadState('networkidle');
+await p.addStyleTag({content:'.wp-mail-smtp-sendlayer-education{display:none!important}'});await p.waitForTimeout(300);
+await p.getByText('View Error Log').first().click();await p.waitForTimeout(400);
+const e=p.getByText('Could not instantiate mail function.').first();
+const box=await e.boundingBox();await p.evaluate(y=>window.scrollTo(0,y-560),box.y+await p.evaluate(()=>window.scrollY));
+await p.evaluate(()=>{const n=[...document.querySelectorAll('*')].find(x=>x.childElementCount===0&&x.textContent.trim()==='Could not instantiate mail function.');if(n){n.style.background='#ffe08a';n.style.outline='3px solid #d63638';n.style.padding='2px 6px';}});
+await L.shot(p,'03-step4_email-test-error-log');L.log('Step 4: The error log says: "Mailer: mail · Error: Could not instantiate mail function." WordPress (PHPMailer) cannot hand the email to the server.');
+await b.close();})();

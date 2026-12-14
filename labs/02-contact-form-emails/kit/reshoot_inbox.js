@@ -1,0 +1,1 @@
+const L=require('./lib');(async()=>{const b=await L.browser();for(const m of [false,true]){const c=await L.ctx(b,m);const p=await c.newPage();await L.inbox(p,process.argv[2]+(m?'_mobile':'_desktop'),m);await c.close();}await b.close();})();
