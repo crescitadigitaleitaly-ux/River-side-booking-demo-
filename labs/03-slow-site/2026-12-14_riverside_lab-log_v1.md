@@ -1,0 +1,22 @@
+# Lab run 03 · slow WordPress site · log
+
+- 20:43:36 Lab ready: copy of Riverside Family Health (theme riverside-health 1.3.0, plugins riverside-booking 1.1.0 + riverside-hardening 1.0.0 from the project repo) on a fresh WordPress 7.2, Apache 2.4 + PHP 8.3.6 + MariaDB, HTTPS with a lab certificate at https://riverside.example (fictional, lab only). Search engines discouraged. Live site untouched.
+- 20:44:43 Before: home page on a throttled phone connection (slow 4G, 4x slower CPU) finishes loading in 0.8 s (filmstrip recorded).
+- 20:44:52 Before: Lighthouse mobile (lab, 3 runs) 100/100/100, LCP 1.6 s, TTFB 39-98 ms, 73 KB, 5 requests. Desktop 100. TTFB with curl 62-76 ms (5 runs).
+- 20:44:52 Backup saved: database 88K + wp-content 4.4M
+- 20:45:12 FAULT (lab only, simulated): what often happens on a real clinic site over time. (1) A homepage slider plugin with 5 photos uploaded straight from the camera (4200 px, about 8 MB in total), shown at original size, all loaded at once, and its full unminified script + jQuery loaded in the page header. (2) A 'latest social posts' plugin that asks an external service for the feed on every page view, with no cache (the lab service answers in about 2.5 s, like a slow API). (3) No page cache. Both plugins are lab stand-ins written for this test, not real products.
+- 20:51:09 Slow: home page on the same throttled phone connection finishes loading in 47.8 s (filmstrip recorded).
+- 20:52:01 Slow: Lighthouse mobile (lab, 3 runs) 70/70/70, LCP 50.2 s, FCP 2.1 s, Speed Index 4.8-4.9 s, server wait (TTFB) 2.56 s, 9,221 KB, 13 requests. Desktop 71, LCP 8.1 s. TTFB with curl 2.58-2.59 s (5 runs).
+- 20:52:01 Step 1: I measure first. Lighthouse (the engine behind Google PageSpeed Insights) on the home page, mobile: 70, LCP 50.2 s. Its insights point at three things: images (est. savings 8,954 KiB), document request latency (2,470 ms) and render-blocking requests (1,090 ms).
+- 20:52:01 Step 2: installed the free plugin Query Monitor 4.2.0 (wordpress.org) to see what the server does while it builds the page.
+- 20:52:01 Step 3: Query Monitor > HTTP API Calls: the 'Social Feed' plugin calls api.socialfeed.example on every page view and waits 2.53 s for the answer. Page generation 2.59 s in total, so this one call is almost all of the server wait.
+- 20:52:05 Step 4 (fix 1): Social Feed > 'Keep a copy of the feed (cache)': Off -> 1 hour. The feed is fetched once an hour instead of on every visit.
+- 20:53:24 After fix 1: TTFB with curl 56-75 ms (was 2.58 s). Lighthouse mobile 73/73/73, LCP still 50.2 s: the photos are still the problem.
+- 20:53:28 Step 5 (fix 2): Home Slider settings: image size 'Original upload (full size)' -> 'Large (resized by WordPress, responsive)', lazy-load on (only the first slide loads at once), scripts moved to the footer, deferred and minified. The original photos stay in the Media Library; nothing is deleted.
+- 20:54:07 After fix 2: Lighthouse mobile 97/97/90 (median 97), LCP 2.5 s (one run 3.5 s), page weight 337 KB (was 9,221 KB), 12 requests.
+- 20:55:33 Step 6 (fix 3): installed the free plugin WP Super Cache 3.x (wordpress.org), Caching On (simple mode, not for logged-in users). Its Cache Tester: 'The timestamps on both pages match!' (the second visitor gets the saved copy).
+- 20:56:15 After fix 3: TTFB with curl 18-24 ms. Lighthouse mobile 97/97/97, LCP 2.5 s, 336 KB.
+- 20:56:15 Step 7 (fix 4): browser cache rules in .htaccess (images and fonts 1 year, CSS/JS 1 month), so returning visitors don't download the same files again. Check: font now sends 'Cache-Control: max-age=31536000'.
+- 20:56:15 Step 8: Query Monitor deactivated (only needed for the diagnosis).
+- 20:57:14 After: home page on the same throttled phone connection (slow 4G, 4x slower CPU) finishes loading in 2.7 s (filmstrip recorded).
+- 20:57:44 After: Lighthouse mobile (lab, 3 runs) 97/97/97, FCP 1.4 s, LCP 2.5 s, TBT 0 ms, Speed Index 1.4 s, TTFB 1-6 ms (page cache), 337 KB, 12 requests. Desktop 96, LCP 1.4 s. TTFB with curl 21-32 ms (5 runs). All main pages (home, services, doctors, booking, contact, patients) answer 200.
