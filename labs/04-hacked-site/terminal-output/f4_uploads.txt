@@ -1,0 +1,7 @@
+$ cat wp-content/uploads/.htaccess
+# Uploads hold images and documents only: never run PHP from here
+<FilesMatch "\.(php|phtml|phar|php[0-9])$">
+  Require all denied
+</FilesMatch>
+$ curl -I https://riverside.example/wp-content/uploads/2026/12/test-block.php
+HTTP/1.1 403 Forbidden

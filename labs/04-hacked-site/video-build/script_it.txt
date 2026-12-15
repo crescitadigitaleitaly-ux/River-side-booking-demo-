@@ -1,0 +1,13 @@
+Il tuo sito WordPress è stato hackerato? Forse non lo sai nemmeno. <break time="1.0s" />
+Nel duemilaventicinque sono state scoperte più di undicimila nuove falle di sicurezza in WordPress. Più del novanta per cento, nei plugin. <break time="1.0s" />
+Ho riprodotto un attacco in laboratorio, su un sito dimostrativo di una clinica. Un attacco finto e innocuo, ma uguale a quelli veri. <break time="1.0s" />
+Tu apri il sito, e sembra tutto normale. Ma un paziente che lo cerca su Google, dal telefono, finisce su una pagina con un premio finto. <break time="1.0s" />
+E Google vede, in fondo alla pagina, link di spam nascosti: farmaci, prestiti, casinò. Così il sito perde la fiducia di Google. <break time="1.0s" />
+Nel pannello, gli amministratori sono due, ma l'elenco ne mostra uno solo. C'è un account nascosto, creato di notte. <break time="1.0s" />
+Il colpevole è un plugin finto, che si firma WordPress. Fa il redirect, mostra lo spam a Google, e nasconde l'account. <break time="1.0s" />
+Poi confronto ogni file con quelli ufficiali di WordPress. Trovo un file estraneo, un file PHP tra le immagini, e un'attività pianificata sospetta. <break time="1.0s" />
+Prima salvo una copia del sito infetto. Poi tolgo i file dell'attacco, e reinstallo WordPress da wordpress.org. <break time="1.0s" />
+Elimino l'account estraneo, cambio tutte le password e le chiavi segrete. Chi era dentro, viene buttato fuori. <break time="1.0s" />
+Blocco il PHP nella cartella delle immagini, e attivo la verifica in due passaggi per l'accesso. <break time="1.0s" />
+Risultato: il paziente che arriva da Google resta sul sito, Google vede la pagina pulita, e c'è un solo amministratore. <break time="1.0s" />
+Su un sito vero, alla fine chiedo anche a Google di ricontrollare il sito, da Search Console.

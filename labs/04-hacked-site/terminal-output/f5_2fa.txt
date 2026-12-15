@@ -1,0 +1,17 @@
+$ wp plugin install two-factor --activate   (free plugin by the WordPress contributors, wordpress.org)
+Installing the plugin...
+Plugin installed successfully.
+Activating 'two-factor'...
+Plugin 'two-factor' activated.
+Success: Installed 1 of 1 plugins.
+$ wp plugin list --fields=name,status,version
+name	status	version
+akismet	inactive	5.7.2
+hello	inactive	1.7.2
+riverside-booking	active	1.1.0
+riverside-hardening	active	1.0.0
+two-factor	active	0.17.0
+$ wp plugin delete akismet hello   (inactive plugins: nothing to gain, still code on the server)
+Deleted 'akismet' plugin.
+Deleted 'hello' plugin.
+Success: Deleted 2 of 2 plugins.

@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Lab 04 hacked WordPress site: seek(t) motion video. ?f=16 (1920x1080) or ?f=9 (1080x1920). Built with the business-reels rules. -->
+<style>
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-Regular.otf)}
+@font-face{font-family:I;font-weight:600;src:url(file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf)}
+@font-face{font-family:I;font-weight:800;src:url(file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#0e241a;overflow:hidden}
+#stage{position:relative;overflow:hidden;font-family:I;color:#fff;background:#0e241a}
+.scene{position:absolute;inset:0;overflow:hidden;display:none}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.bg{position:absolute;inset:0;background:#0e241a;background-image:linear-gradient(rgba(201,240,220,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(201,240,220,.06) 1px,transparent 1px);background-size:64px 64px}
+.bgl{position:absolute;inset:0;background:#f3f8f5}
+.abs{position:absolute}
+.mask{overflow:hidden;display:block}
+.mask>span{display:inline-block}
+.h{font-weight:800;letter-spacing:-.02em;line-height:1.04}
+.mint{color:#7fe0ae}.red{color:#ff6b5e}.dark{color:#0f241b}
+.chip{display:inline-flex;align-items:center;gap:10px;border-radius:999px;font-weight:800;padding:10px 20px;white-space:nowrap}
+.win{position:absolute;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.win .bar{height:34px;background:#e9eeeb;display:flex;gap:9px;align-items:center;padding:0 14px}
+.win .bar i{width:12px;height:12px;border-radius:50%}
+.win .shot{position:absolute;left:0;top:34px;right:0;bottom:0;overflow:hidden}
+.win .shot img{position:absolute;left:0;top:0;transform-origin:0 0}
+.phone{position:absolute;background:#0f241b;border-radius:52px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:40px;overflow:hidden;background:#fff}
+.phone .scr img{position:absolute;left:0;top:0;width:100%}
+.card{position:absolute;background:#fff;color:#0f241b;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.hl{position:absolute;border:5px solid #ff6b5e;border-radius:10px;box-shadow:0 0 0 9999px rgba(14,36,26,.0)}
+#subs{position:absolute;left:0;right:0;text-align:center;pointer-events:none;z-index:50}
+#subs span{display:inline-block;background:rgba(0,0,0,.72);color:#fff;font-weight:600;border-radius:12px;white-space:pre-line;line-height:1.25}
+#face{position:absolute;border-radius:50%;border:6px solid #20a86e;background:url(face.jpg) center 22%/cover;z-index:40}
+#demo{position:absolute;z-index:45;background:rgba(14,36,26,.82);color:#c9f0dc;border:2px solid #20a86e;font-weight:600;border-radius:999px;white-space:nowrap}
+.tile{position:absolute;background:#163a2a;border:2px solid #24563f;border-radius:20px;padding:22px 26px}
+.tile .k{color:#9fc9b3;font-weight:600}.tile .v{font-weight:800;letter-spacing:-.02em}
+.dot{position:absolute;border-radius:50%}
+.row{display:flex;align-items:center;gap:18px}
+.tick{flex:none;border-radius:50%;background:#20a86e;color:#06170f;display:grid;place-items:center;font-weight:800}
+</style>
+<script src="tl16.js"></script><script src="tl9.js"></script>
+
+</head><body><div id="stage"></div>
+<script>
+const Q=new URLSearchParams(location.search);const V=Q.get('f')==='9';
+const W=V?1080:1920,H=V?1920:1080;const T=V?window.TL9:window.TL16;
+window.DURATION=T.total;
+const st=document.getElementById('stage');st.style.width=W+'px';st.style.height=H+'px';
+// ---------- math ----------
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);              // ease out cubic
+const eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const spring=(t,f=2.2,z=.62)=>{if(t<=0)return 0;const w=2*Math.PI*f,wd=w*Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(wd*t)+z*w/wd*Math.sin(wd*t));};
+const lerp=(a,b,x)=>a+(b-a)*x;
+const it=(x,d=1)=>x.toFixed(d).replace('.',',');
+const kb=x=>Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const sc=s=>s>=90?'#0cce6b':s>=50?'#ffa400':'#ff4e42';
+// ---------- dom helpers ----------
+function el(tag,cls,parent,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(parent||st).appendChild(e);return e;}
+function css(e,o){for(const k in o)e.style[k]=o[k];return e;}
+function rise(e,p,dist=1.1){ // text rises through mask line
+  const s=e.firstChild;s.style.transform=`translateY(${(1-eo(p))*dist*100}%)`;}
+function maskText(parent,txt,cls,style){const m=el('div','mask',parent);const s=el('span',cls||'',m,txt);css(m,style||{});return m;}
+function win(parent,src,x,y,w,h,iw){const d=el('div','win',parent);css(d,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  el('div','bar',d,'<i style="background:#ee5d50"></i><i style="background:#f5b400"></i><i style="background:#27c93f"></i>');
+  const s=el('div','shot',d);const im=el('img','',s);im.src=src;im.style.width='1440px';d.img=im;d.W=w;d.H=h-34;d.iw=1440;return d;}
+// zoom a window's screenshot from full width (z=0) to rect [x,y,w,h] in screenshot px (z=1); place highlight hl over hr
+function zoomWin(d,r,z,hl,hr,hop){const W=d.W,H=d.H,a=W/H;let [x,y,w,h]=r;if(w/h<a){const nw=h*a;x-=(nw-w)/2;w=nw;}else{const nh=w/a;y-=(nh-h)/2;h=nh;}
+  x=Math.max(0,Math.min(x,1440-w));y=Math.max(0,y);const cx=lerp(0,x,z),cy=lerp(0,y,z),cw=lerp(1440,w,z);const k=W/cw;
+  d.img.style.transform=`translate(${-cx*k}px,${-cy*k}px) scale(${k})`;
+  if(hl&&hr){css(hl,{left:(hr[0]-cx)*k+'px',top:(hr[1]-cy)*k+'px',width:hr[2]*k+'px',height:hr[3]*k+'px',opacity:hop==null?1:hop});}}
+function phone(parent,x,y,w,h){const p=el('div','phone',parent);css(p,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});p.scr=el('div','scr',p);p.img=el('img','',p.scr);return p;}
+function filmAt(name,ft){const fr=FILM[name].frames;let f=null;for(const x of fr){if(x.t<=ft)f=x;else break;}return f?f.file:null;}
+function gauge(parent,x,y,size){const g=el('div','',parent);css(g,{position:'absolute',left:x+'px',top:y+'px',width:size+'px',height:size+'px'});
+  g.innerHTML=`<svg width="${size}" height="${size}" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle class="arc" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="num" style="position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:${size*.32}px"></div>`;
+  g.set=v=>{const a=g.querySelector('.arc');a.setAttribute('stroke',sc(v));a.setAttribute('stroke-dashoffset',326.7*(1-v/100));const n=g.querySelector('.num');n.textContent=Math.round(v);n.style.color=sc(v);};return g;}
+// ---------- persistent overlays ----------
+const SUB=el('div','',st);SUB.id='subs';const SUBS=el('span','',SUB);
+css(SUB,V?{bottom:'430px',padding:'0 40px'}:{bottom:'44px',padding:'0 200px'});css(SUBS,V?{fontSize:'42px',padding:'12px 20px'}:{fontSize:'36px',padding:'10px 20px'});
+const FACE=el('div','',st);FACE.id='face';const FS=V?150:150;css(FACE,V?{left:'60px',top:'270px',width:FS+'px',height:FS+'px'}:{right:'40px',bottom:'130px',width:FS+'px',height:FS+'px'});
+const DEMO=el('div','',st,'Sito dimostrativo · laboratorio');DEMO.id='demo';css(DEMO,V?{left:'230px',top:'318px',fontSize:'26px',padding:'8px 18px'}:{left:'40px',top:'34px',fontSize:'24px',padding:'8px 18px'});
+// ---------- scenes ----------

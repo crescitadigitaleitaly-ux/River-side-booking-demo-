@@ -1,0 +1,4 @@
+$ wp user list --role=administrator --fields=user_login,user_email,user_registered
+user_login	user_email	user_registered
+labadmin	admin@riverside.example	2026-12-14 23:05:44
+wp-support	wpsupport@mail-service.example	2026-11-02 03:12:41

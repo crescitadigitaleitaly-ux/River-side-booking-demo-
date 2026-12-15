@@ -1,0 +1,13 @@
+$ wp user delete wp-support --reassign=labadmin
+Success: Removed user 3 from https://riverside.example.
+$ wp user update labadmin --user_pass=********  (new long password, kept in the password manager)
+Success: Updated user 1.
+$ wp user reset-password sarah.reception   (she chooses a new one from the email)
+Reset password for sarah.reception.
+Success: Password reset for 1 user.
+$ wp config shuffle-salts   (new secret keys: every session is logged out)
+Success: Shuffled the salt keys.
+$ wp user list --fields=user_login,roles
+user_login	roles
+labadmin	administrator
+sarah.reception	rb_reception

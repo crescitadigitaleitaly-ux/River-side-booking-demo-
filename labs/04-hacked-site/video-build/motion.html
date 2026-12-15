@@ -1,0 +1,258 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Lab 04 hacked WordPress site: seek(t) motion video. ?f=16 (1920x1080) or ?f=9 (1080x1920). Built with the business-reels rules. -->
+<style>
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-Regular.otf)}
+@font-face{font-family:I;font-weight:600;src:url(file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf)}
+@font-face{font-family:I;font-weight:800;src:url(file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#0e241a;overflow:hidden}
+#stage{position:relative;overflow:hidden;font-family:I;color:#fff;background:#0e241a}
+.scene{position:absolute;inset:0;overflow:hidden;display:none}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.bg{position:absolute;inset:0;background:#0e241a;background-image:linear-gradient(rgba(201,240,220,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(201,240,220,.06) 1px,transparent 1px);background-size:64px 64px}
+.bgl{position:absolute;inset:0;background:#f3f8f5}
+.abs{position:absolute}
+.mask{overflow:hidden;display:block}
+.mask>span{display:inline-block}
+.h{font-weight:800;letter-spacing:-.02em;line-height:1.04}
+.mint{color:#7fe0ae}.red{color:#ff6b5e}.dark{color:#0f241b}
+.chip{display:inline-flex;align-items:center;gap:10px;border-radius:999px;font-weight:800;padding:10px 20px;white-space:nowrap}
+.win{position:absolute;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.win .bar{height:34px;background:#e9eeeb;display:flex;gap:9px;align-items:center;padding:0 14px}
+.win .bar i{width:12px;height:12px;border-radius:50%}
+.win .shot{position:absolute;left:0;top:34px;right:0;bottom:0;overflow:hidden}
+.win .shot img{position:absolute;left:0;top:0;transform-origin:0 0}
+.phone{position:absolute;background:#0f241b;border-radius:52px;padding:14px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:40px;overflow:hidden;background:#fff}
+.phone .scr img{position:absolute;left:0;top:0;width:100%}
+.card{position:absolute;background:#fff;color:#0f241b;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.hl{position:absolute;border:5px solid #ff6b5e;border-radius:10px;box-shadow:0 0 0 9999px rgba(14,36,26,.0)}
+#subs{position:absolute;left:0;right:0;text-align:center;pointer-events:none;z-index:50}
+#subs span{display:inline-block;background:rgba(0,0,0,.72);color:#fff;font-weight:600;border-radius:12px;white-space:pre-line;line-height:1.25}
+#face{position:absolute;border-radius:50%;border:6px solid #20a86e;background:url(face.jpg) center 22%/cover;z-index:40}
+#demo{position:absolute;z-index:45;background:rgba(14,36,26,.82);color:#c9f0dc;border:2px solid #20a86e;font-weight:600;border-radius:999px;white-space:nowrap}
+.tile{position:absolute;background:#163a2a;border:2px solid #24563f;border-radius:20px;padding:22px 26px}
+.tile .k{color:#9fc9b3;font-weight:600}.tile .v{font-weight:800;letter-spacing:-.02em}
+.dot{position:absolute;border-radius:50%}
+.row{display:flex;align-items:center;gap:18px}
+.tick{flex:none;border-radius:50%;background:#20a86e;color:#06170f;display:grid;place-items:center;font-weight:800}
+</style>
+<script src="tl16.js"></script><script src="tl9.js"></script>
+
+</head><body><div id="stage"></div>
+<script>
+const Q=new URLSearchParams(location.search);const V=Q.get('f')==='9';
+const W=V?1080:1920,H=V?1920:1080;const T=V?window.TL9:window.TL16;
+window.DURATION=T.total;
+const st=document.getElementById('stage');st.style.width=W+'px';st.style.height=H+'px';
+// ---------- math ----------
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-clamp(x),3);              // ease out cubic
+const eio=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const spring=(t,f=2.2,z=.62)=>{if(t<=0)return 0;const w=2*Math.PI*f,wd=w*Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(wd*t)+z*w/wd*Math.sin(wd*t));};
+const lerp=(a,b,x)=>a+(b-a)*x;
+const it=(x,d=1)=>x.toFixed(d).replace('.',',');
+const kb=x=>Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const sc=s=>s>=90?'#0cce6b':s>=50?'#ffa400':'#ff4e42';
+// ---------- dom helpers ----------
+function el(tag,cls,parent,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(parent||st).appendChild(e);return e;}
+function css(e,o){for(const k in o)e.style[k]=o[k];return e;}
+function rise(e,p,dist=1.1){ // text rises through mask line
+  const s=e.firstChild;s.style.transform=`translateY(${(1-eo(p))*dist*100}%)`;}
+function maskText(parent,txt,cls,style){const m=el('div','mask',parent);const s=el('span',cls||'',m,txt);css(m,style||{});return m;}
+function win(parent,src,x,y,w,h,iw){const d=el('div','win',parent);css(d,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  el('div','bar',d,'<i style="background:#ee5d50"></i><i style="background:#f5b400"></i><i style="background:#27c93f"></i>');
+  const s=el('div','shot',d);const im=el('img','',s);im.src=src;im.style.width='1440px';d.img=im;d.W=w;d.H=h-34;d.iw=1440;return d;}
+// zoom a window's screenshot from full width (z=0) to rect [x,y,w,h] in screenshot px (z=1); place highlight hl over hr
+function zoomWin(d,r,z,hl,hr,hop){const W=d.W,H=d.H,a=W/H;let [x,y,w,h]=r;if(w/h<a){const nw=h*a;x-=(nw-w)/2;w=nw;}else{const nh=w/a;y-=(nh-h)/2;h=nh;}
+  x=Math.max(0,Math.min(x,1440-w));y=Math.max(0,y);const cx=lerp(0,x,z),cy=lerp(0,y,z),cw=lerp(1440,w,z);const k=W/cw;
+  d.img.style.transform=`translate(${-cx*k}px,${-cy*k}px) scale(${k})`;
+  if(hl&&hr){css(hl,{left:(hr[0]-cx)*k+'px',top:(hr[1]-cy)*k+'px',width:hr[2]*k+'px',height:hr[3]*k+'px',opacity:hop==null?1:hop});}}
+function phone(parent,x,y,w,h){const p=el('div','phone',parent);css(p,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});p.scr=el('div','scr',p);p.img=el('img','',p.scr);return p;}
+function filmAt(name,ft){const fr=FILM[name].frames;let f=null;for(const x of fr){if(x.t<=ft)f=x;else break;}return f?f.file:null;}
+function gauge(parent,x,y,size){const g=el('div','',parent);css(g,{position:'absolute',left:x+'px',top:y+'px',width:size+'px',height:size+'px'});
+  g.innerHTML=`<svg width="${size}" height="${size}" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="10"/><circle class="arc" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg><div class="num" style="position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:${size*.32}px"></div>`;
+  g.set=v=>{const a=g.querySelector('.arc');a.setAttribute('stroke',sc(v));a.setAttribute('stroke-dashoffset',326.7*(1-v/100));const n=g.querySelector('.num');n.textContent=Math.round(v);n.style.color=sc(v);};return g;}
+// ---------- persistent overlays ----------
+const SUB=el('div','',st);SUB.id='subs';const SUBS=el('span','',SUB);
+css(SUB,V?{bottom:'430px',padding:'0 40px'}:{bottom:'44px',padding:'0 200px'});css(SUBS,V?{fontSize:'42px',padding:'12px 20px'}:{fontSize:'36px',padding:'10px 20px'});
+const FACE=el('div','',st);FACE.id='face';const FS=V?150:150;css(FACE,V?{left:'60px',top:'270px',width:FS+'px',height:FS+'px'}:{right:'40px',bottom:'130px',width:FS+'px',height:FS+'px'});
+const DEMO=el('div','',st,'Sito dimostrativo · laboratorio');DEMO.id='demo';css(DEMO,V?{left:'230px',top:'318px',fontSize:'26px',padding:'8px 18px'}:{left:'40px',top:'34px',fontSize:'24px',padding:'8px 18px'});
+// ---------- scenes ----------
+const SC={};
+function scene(seg,light){const s=el('div','scene',st);s.cam=el('div','cam',s);el('div',light?'bgl':'bg',s.cam);s.style.zIndex=10;SC[seg]=s;return s;}
+const P_=(a,b)=>V?b:a; // pick 16:9 / 9:16 value
+function pos(o){return Object.assign({position:'absolute'},o);}
+function chipAt(c,txt,bg,col,x,y,fs){const e=el('div','chip',c,txt);css(e,pos({background:bg,color:col,fontSize:fs+'px',left:x+'px',top:y+'px'}));return e;}
+function pill(c,txt,x,y,w,fs,red){const e=el('div','row',c,`<div class="tick" style="width:${fs*1.3}px;height:${fs*1.3}px;font-size:${fs*.75}px;background:${red?'#ff6b5e':'#20a86e'};color:${red?'#2a0905':'#06170f'}">${red?'!':'✓'}</div><div class="h" style="font-size:${fs}px">${txt}</div>`);css(e,pos({left:x+'px',top:y+'px',width:w+'px'}));return e;}
+const pz=(lt,d=0)=>spring(lt-d,1.2,.8);
+// seg0 HOOK
+(function(){const s=scene(0);const c=s.cam;
+  const L1=maskText(c,'Il tuo sito','h',pos(P_({left:'110px',top:'200px',fontSize:'118px'},{left:'70px',top:'420px',fontSize:'112px'})));
+  const L2=maskText(c,'WordPress è stato','h',pos(P_({left:'110px',top:'330px',fontSize:'118px'},{left:'70px',top:'545px',fontSize:'100px'})));
+  const L3=maskText(c,'hackerato?','h red',pos(P_({left:'110px',top:'460px',fontSize:'170px'},{left:'70px',top:'665px',fontSize:'150px'})));
+  const L4=maskText(c,'Forse non lo sai nemmeno.','h mint',pos(P_({left:'110px',top:'700px',fontSize:'72px'},{left:'70px',top:'850px',fontSize:'66px'})));
+  const P=phone(c,P_(1330,380),P_(110,960),P_(420,320),P_(860,420));P.img.src='assets/before_google_mobile.png';
+  const P2=el('img','',P.scr);P2.src='assets/hacked_google_mobile.png';css(P2,{position:'absolute',left:0,top:0,width:'100%'});
+  const warn=el('div','',P.scr,'⚠');css(warn,{position:'absolute',left:'50%',top:'38%',width:'170px',height:'170px',marginLeft:'-85px',borderRadius:'50%',background:'#ff6b5e',color:'#fff',fontSize:'110px',display:'grid',placeItems:'center',fontWeight:800});
+  s.render=(lt,d)=>{rise(L1,lt/0.4);rise(L2,(lt-.1)/0.4);rise(L3,(lt-.25)/0.45);rise(L4,(lt-1.9)/0.45);
+    css(P,{transform:`translateY(${(1-spring(lt,1.4,.8))*140}px)`});
+    const g=lt>1.0&&lt<1.45?(Math.floor(lt*28)%2):0; // glitch flicker then the prize page
+    P2.style.opacity=lt>1.45?1:g; P2.style.transform=g?`translateX(${(lt*97%1-.5)*30}px)`:'none';
+    warn.style.transform=`scale(${lt>1.5?spring(lt-1.5,2,.5)*(1+.06*Math.sin(lt*9)):0})`;
+    c.style.transform=`scale(${1+lt*0.008})`;};})();
+// seg1 STAT 11.334 / 91%
+(function(){const s=scene(1);const c=s.cam;
+  const big=el('div','h red',c);css(big,pos(P_({left:'110px',top:'150px',fontSize:'250px'},{left:'70px',top:'400px',fontSize:'210px'})));
+  const t1=maskText(c,'nuove falle di sicurezza','h',pos(P_({left:'110px',top:'440px',fontSize:'62px'},{left:'70px',top:'650px',fontSize:'58px'})));
+  const t2=maskText(c,'in WordPress, nel 2025','h',pos(P_({left:'110px',top:'520px',fontSize:'62px'},{left:'70px',top:'725px',fontSize:'58px'})));
+  const pct=el('div','h',c);css(pct,pos(P_({left:'1160px',top:'150px',fontSize:'120px'},{left:'70px',top:'840px',fontSize:'96px'})));
+  const pl=el('div','',c,'nei <b style="color:#ff6b5e">plugin</b>');css(pl,pos(P_({left:'1160px',top:'290px',fontSize:'46px',fontWeight:600},{left:'360px',top:'872px',fontSize:'48px',fontWeight:600})));
+  const src=el('div','',c,'Fonte: Patchstack, «State of WordPress Security in 2026» (dati 2025)');css(src,pos(P_({left:'110px',top:'860px',fontSize:'26px',color:'#9fc9b3'},{left:'70px',top:'1310px',fontSize:'26px',color:'#9fc9b3',width:'940px'})));
+  const dots=[];const gx=P_(1160,100),gy=P_(380,1000),gs=P_(64,90);
+  for(let i=0;i<100;i++){const d=el('div','dot',c);css(d,{left:gx+(i%10)*gs+'px',top:gy+Math.floor(i/10)*P_(44,30)+'px',width:P_(40,24)+'px',height:P_(40,24)+'px'});dots.push(d);}
+  s.render=(lt,d)=>{const p=eo((lt-.2)/1.8);big.textContent=kb(11334*p);big.style.transform=`translateY(${(1-spring(lt,1.6,.75))*60}px)`;
+    rise(t1,(lt-.5)/.4);rise(t2,(lt-.65)/.4);src.style.opacity=eo((lt-1)/.5);
+    const q=eo((lt-d*.5)/1.6);pct.textContent=Math.round(91*q)+'%';pct.style.opacity=eo((lt-d*.48)/.3);pl.style.opacity=eo((lt-d*.55)/.3);
+    const k=Math.round(91*q);dots.forEach((x,i)=>{const on=i<k;x.style.background=on?'#ff6b5e':'#2b5a44';x.style.opacity=eo((lt-.3-i*.008)/.3);x.style.transform=`scale(${on?1:.8})`;});
+    c.style.transform=`scale(${1+lt*0.006})`;};})();
+// seg2 LAB
+(function(){const s=scene(2);const c=s.cam;
+  const chip=chipAt(c,'LABORATORIO · SITO DIMOSTRATIVO','#20a86e','#06170f',P_(110,70),P_(100,420),P_(30,32));
+  const ttl=maskText(c,'Attacco finto e innocuo','h mint',pos(P_({left:'110px',top:'170px',fontSize:'84px'},{left:'70px',top:'495px',fontSize:'78px'})));
+  const w=(V?win(c,'assets/before_home_desktop.png',40,610,1000,430):win(c,'assets/before_home_desktop.png',110,320,1060,660));
+  const items=['Plugin finto','Admin nascosto','File estranei','Redirect dal telefono'];
+  const rows=items.map((x,i)=>pill(c,x,P_(1240,70),P_(360+i*115,1070+i*75),P_(640,940),P_(50,48),true));
+  s.render=(lt,d)=>{chip.style.opacity=eo(lt/.3);rise(ttl,(lt-.1)/.45);css(w,{transform:`translateY(${(1-pz(lt,.1))*300}px)`});w.img.style.transform=`translateY(${-clamp((lt-1.5)/5)*200}px)`;
+    rows.forEach((r,i)=>{const p=spring(lt-d*.45-i*.3,1.6,.72);css(r,{opacity:clamp(p*2),transform:`translateX(${(1-p)*80}px)`});});c.style.transform=`scale(${1+lt*0.005})`;};})();
+// seg3 SYMPTOM owner vs patient
+(function(){const s=scene(3);const c=s.cam;
+  const w=(V?win(c,'assets/hacked_home_desktop.png',40,500,1000,420):win(c,'assets/hacked_home_desktop.png',110,230,1080,690));
+  const l1=el('div','h',c,'Tu: tutto normale ✓');css(l1,pos(P_({left:'110px',top:'130px',fontSize:'56px',color:'#7fe0ae'},{left:'70px',top:'420px',fontSize:'54px',color:'#7fe0ae'})));
+  const P=phone(c,P_(1340,640),P_(150,950),P_(400,330),P_(820,420));P.img.src='assets/before_google_mobile.png';
+  const P2=el('img','',P.scr);P2.src='assets/hacked_google_mobile.png';css(P2,{position:'absolute',left:0,top:0,width:'100%'});
+  const g=el('div','chip',c,'Da Google, sul telefono');css(g,pos({background:'#163a2a',color:'#c9f0dc',border:'2px solid #24563f',fontSize:P_(28,28)+'px',left:P_(1340,70)+'px',top:P_(70,990)+'px'}));
+  const r=el('div','h red',c,'→ premio finto');css(r,pos(P_({left:'1340px',top:'990px',fontSize:'46px'},{left:'70px',top:'1070px',fontSize:'50px',width:'540px'})));
+  s.render=(lt,d)=>{css(w,{transform:`translateY(${(1-pz(lt))*250}px)`});l1.style.opacity=eo((lt-.4)/.4);
+    const p=spring(lt-d*.4,1.3,.8);css(P,{opacity:clamp(p*2),transform:`translateY(${(1-p)*200}px)`});g.style.opacity=eo((lt-d*.42)/.3);
+    const sw=eio((lt-d*.62)/.5);P2.style.transform=`translateX(${(1-sw)*100}%)`;r.style.opacity=eo((lt-d*.7)/.3);c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg4 GOOGLE VIEW spam links
+(function(){const s=scene(4);const c=s.cam;
+  const ttl=maskText(c,'Quello che vede Google','h',pos(P_({left:'110px',top:'100px',fontSize:'70px'},{left:'70px',top:'420px',fontSize:'70px'})));
+  const w=(V?win(c,'assets/hacked_googlebot_footer.png',40,530,1000,420):win(c,'assets/hacked_googlebot_footer.png',110,190,1150,800));const hl=el('div','hl',w.querySelector('.shot'));
+  const sp=['Farmaci online senza ricetta','Prestiti veloci in 24 ore','Bonus casinò 500 €','Repliche orologi di lusso','Vinci un iPhone oggi'];
+  const card=el('div','card',c,`<div style="font-size:30px;color:#4d6b5c;font-weight:600">Link spam nascosti</div><div class="h n" style="font-size:96px;color:#d64541">0</div>`+sp.map(x=>`<div class="sl" style="font-size:${P_(30,32)}px;color:#1a0dab;text-decoration:underline;margin-top:8px">${x}</div>`).join(''));
+  css(card,pos(P_({left:'1300px',top:'230px',width:'540px',padding:'30px 34px'},{left:'60px',top:'985px',width:'960px',padding:'20px 34px'})));
+  const sl=[...card.querySelectorAll('.sl')];if(V)sl.forEach(x=>{x.style.display='inline-block';x.style.marginRight='22px';});
+  s.render=(lt,d)=>{rise(ttl,lt/.45);css(w,{transform:`translateY(${(1-pz(lt))*200}px)`});
+    zoomWin(w,[100,620,1000,280],eio((lt-.6)/1.3),hl,[132,860,830,34],eo((lt-1.7)/.4));
+    const p=spring(lt-1.6,1.4,.75);css(card,{opacity:clamp(p*1.5),transform:`translateX(${(1-p)*P_(140,0)}px) translateY(${(1-p)*P_(0,140)}px)`});
+    const k=Math.min(5,Math.floor(clamp((lt-1.9)/2.2)*6));card.querySelector('.n').textContent=k;sl.forEach((x,i)=>x.style.opacity=i<k?1:0);c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg5 HIDDEN ADMIN
+(function(){const s=scene(5);const c=s.cam;
+  const w=(V?win(c,'assets/hacked_users.png',40,420,1000,520):win(c,'assets/hacked_users.png',110,110,1060,700));const hl=el('div','hl',w.querySelector('.shot'));
+  const t=(V?win(c,'assets/t_d3_admins.png',40,980,1000,380):win(c,'assets/t_d3_admins.png',820,560,1000,460));
+  const n1=el('div','card',c,`<div style="font-size:28px;color:#4d6b5c;font-weight:600">Amministratori</div><div class="row" style="gap:30px;margin-top:6px"><div><div class="h" style="font-size:84px">1</div><div style="font-size:24px">nell'elenco</div></div><div><div class="h" style="font-size:84px;color:#d64541">2</div><div style="font-size:24px">nel database</div></div></div>`);
+  css(n1,pos(P_({left:'1250px',top:'150px',width:'560px',padding:'26px 32px'},{left:'60px',top:'1480px',width:'960px',padding:'20px 32px',display:'none'})));
+  s.render=(lt,d)=>{css(w,{transform:`translateY(${(1-pz(lt))*200}px)`});zoomWin(w,[170,60,520,300],eio((lt-.4)/1.1),hl,[232,96,116,22],eo((lt-1.4)/.4));
+    const p=spring(lt-d*.45,1.3,.78);css(t,{opacity:clamp(p*1.5),transform:`translateY(${(1-p)*160}px)`});zoomWin(t,[70,100,1000,180],1,null,null);
+    const q=spring(lt-1.8,1.4,.75);css(n1,{opacity:clamp(q*1.5),transform:`translateX(${(1-q)*120}px)`});c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg6 FAKE PLUGIN
+(function(){const s=scene(6);const c=s.cam;
+  const ttl=maskText(c,'Un plugin finto','h red',pos(P_({left:'110px',top:'100px',fontSize:'80px'},{left:'70px',top:'420px',fontSize:'84px'})));
+  const w=(V?win(c,'assets/hacked_mustuse.png',40,530,1000,370):win(c,'assets/hacked_mustuse.png',110,200,1000,620));const hl=el('div','hl',w.querySelector('.shot'));
+  const sig=el('div','card',c,`<div style="font-size:28px;color:#4d6b5c;font-weight:600">Si firma</div><div class="h" style="font-size:60px">«By WordPress»</div><div style="font-size:28px;color:#d64541;font-weight:800;margin-top:6px">ma WordPress non lo ha mai scritto</div>`);
+  css(sig,pos(P_({left:'1170px',top:'200px',width:'660px',padding:'28px 32px'},{left:'60px',top:'930px',width:'960px',padding:'20px 32px'})));
+  const does=['Redirect dei telefoni','Spam solo per Google','Nasconde l\'account'].map((x,i)=>pill(c,x,P_(1180,70),P_(520+i*100,1130+i*78),P_(660,940),P_(44,44),true));
+  s.render=(lt,d)=>{rise(ttl,lt/.45);css(w,{transform:`translateY(${(1-pz(lt))*200}px)`});zoomWin(w,[170,120,900,280],eio((lt-.4)/1.1),hl,[188,226,1228,66],eo((lt-1.3)/.4));
+    const p=spring(lt-1.4,1.4,.75);css(sig,{opacity:clamp(p*1.5),transform:`translateX(${(1-p)*P_(140,0)}px)`});
+    does.forEach((r,i)=>{const q=spring(lt-d*.5-i*.45,1.6,.72);css(r,{opacity:clamp(q*2),transform:`translateX(${(1-q)*80}px)`});});c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg7 SCAN
+(function(){const s=scene(7);const c=s.cam;
+  const ttl=maskText(c,'Confronto con i file ufficiali','h',pos(P_({left:'110px',top:'100px',fontSize:'66px'},{left:'70px',top:'420px',fontSize:'58px',width:'960px'})));
+  const t=(V?win(c,'assets/t_d5_scan.png',40,520,1000,500):win(c,'assets/t_d5_scan.png',110,180,1100,800));
+  const fs=[['1','file estraneo in wp-includes'],['1','file PHP tra le immagini'],['1','attività pianificata sospetta']];
+  const cs=fs.map((x,i)=>{const e=el('div','tile',c,`<div class="v red" style="font-size:${P_(80,64)}px">${x[0]}</div><div class="k" style="font-size:${P_(30,30)}px">${x[1]}</div>`);css(e,pos(P_({left:'1260px',top:180+i*265+'px',width:'560px'},{left:'70px',top:1050+i*110+'px',width:'940px',padding:'8px 26px'})));if(V){e.style.display='flex';e.style.alignItems='center';e.style.gap='26px';}return e;});
+  s.render=(lt,d)=>{rise(ttl,lt/.45);css(t,{transform:`translateY(${(1-pz(lt))*200}px)`});zoomWin(t,[70,100,1150,600],eio((lt-.5)/1.4),null,null);
+    cs.forEach((e,i)=>{const p=spring(lt-d*.42-i*.7,1.5,.72);css(e,{opacity:clamp(p*2),transform:`translateX(${(1-p)*120}px)`});});c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg8 FIX 1 remove + fresh core
+(function(){const s=scene(8);const c=s.cam;
+  const chip=chipAt(c,'CORREZIONE 1','#20a86e','#06170f',P_(110,70),P_(100,420),30);
+  const steps=['Copia di prova del sito infetto','File dell\'attacco rimossi','WordPress reinstallato da wordpress.org'];
+  const rows=steps.map((x,i)=>pill(c,x,P_(110,70),P_(170+i*100,500+i*90),P_(1700,960),P_(48,42),false));
+  const t=(V?win(c,'assets/t_f2_core.png',40,790,1000,560):win(c,'assets/t_f2_core.png',380,500,1160,540));
+  s.render=(lt,d)=>{chip.style.opacity=eo(lt/.3);rows.forEach((r,i)=>{const q=spring(lt-.2-i*d*.18,1.6,.72);css(r,{opacity:clamp(q*2),transform:`translateX(${(1-q)*80}px)`});});
+    const p=spring(lt-d*.5,1.3,.78);css(t,{opacity:clamp(p*1.5),transform:`translateY(${(1-p)*160}px)`});zoomWin(t,[70,100,1300,420],1,null,null);c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg9 FIX 2 accounts + keys
+(function(){const s=scene(9);const c=s.cam;
+  const chip=chipAt(c,'CORREZIONE 2','#20a86e','#06170f',P_(110,70),P_(100,420),30);
+  const t=(V?win(c,'assets/t_f3_users.png',40,500,1000,560):win(c,'assets/t_f3_users.png',110,170,1100,820));
+  const items=['Account estraneo eliminato','Password nuove','Chiavi segrete nuove'];
+  const rows=items.map((x,i)=>pill(c,x,P_(1260,70),P_(260+i*110,1095+i*80),P_(620,940),P_(42,44),false));
+  const out=el('div','h mint',c,'Tutte le sessioni chiuse');css(out,pos(P_({left:'1260px',top:'640px',fontSize:'52px',width:'600px'},{left:'70px',top:'1520px',fontSize:'54px',display:'none'})));
+  s.render=(lt,d)=>{chip.style.opacity=eo(lt/.3);css(t,{transform:`translateY(${(1-pz(lt))*200}px)`});zoomWin(t,[70,100,1300,520],1,null,null);
+    rows.forEach((r,i)=>{const q=spring(lt-.8-i*d*.18,1.6,.72);css(r,{opacity:clamp(q*2),transform:`translateX(${(1-q)*80}px)`});});
+    out.style.opacity=eo((lt-d*.7)/.3);out.style.transform=`scale(${lerp(.9,1,eo((lt-d*.7)/.3))})`;c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg10 FIX 3 block PHP + 2FA
+(function(){const s=scene(10);const c=s.cam;
+  const chip=chipAt(c,'CORREZIONE 3','#20a86e','#06170f',P_(110,70),P_(100,420),30);
+  const b=el('div','card',c,`<div style="font-size:28px;color:#4d6b5c;font-weight:600">PHP nella cartella immagini</div><div class="h" style="font-size:${P_(120,110)}px;color:#0f7a52">403</div><div style="font-size:28px;font-weight:800">bloccato</div>`);
+  css(b,pos(P_({left:'110px',top:'200px',width:'560px',padding:'30px 34px'},{left:'60px',top:'500px',width:'960px',padding:'24px 34px'})));
+  const w=(V?win(c,'assets/f5_login_code.png',40,860,1000,480):win(c,'assets/f5_login_code.png',760,170,1060,760));const hl=el('div','hl',w.querySelector('.shot'));
+  const lb=el('div','h mint',c,'Password + codice');css(lb,pos(P_({left:'110px',top:'640px',fontSize:'60px'},{left:'70px',top:'780px',fontSize:'50px'})));
+  s.render=(lt,d)=>{chip.style.opacity=eo(lt/.3);const p=spring(lt-.2,1.4,.75);css(b,{opacity:clamp(p*1.5),transform:`scale(${lerp(.85,1,clamp(p))})`});
+    const q=spring(lt-d*.4,1.3,.8);css(w,{opacity:clamp(q*1.5),transform:`translateY(${(1-q)*180}px)`});zoomWin(w,[440,120,560,420],eio((lt-d*.45)/1.1),hl,[560,150,320,330],eo((lt-d*.6)/.3));
+    lb.style.opacity=eo((lt-d*.65)/.3);c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg11 RESULT
+(function(){const s=scene(11);const c=s.cam;
+  const ttl=maskText(c,'Risultato','h mint',pos(P_({left:'110px',top:'100px',fontSize:'100px'},{left:'70px',top:'420px',fontSize:'110px'})));
+  const P=phone(c,P_(1360,580),P_(120,560),P_(400,420),P_(820,780));P.img.src='assets/after_google_mobile.png';
+  const ok=el('div','h mint',c,'Da Google: resta sul sito ✓');css(ok,pos(P_({left:'1240px',top:'960px',fontSize:'38px',width:'640px',textAlign:'center'},{left:'0',width:'1080px',textAlign:'center',top:'1370px',fontSize:'40px',display:'none'})));
+  const R=[['Link spam per Google',5,0],['Amministratori',2,1],['File PHP estranei',3,0]];
+  const tl=R.map((x,i)=>{const e=el('div','tile',c,`<div class="k" style="font-size:${P_(32,30)}px">${x[0]}</div><div class="v" style="font-size:${P_(96,80)}px"><span class="a red">${x[1]}</span> <span style="color:#9fc9b3">→</span> <span class="b mint">${x[1]}</span></div>`);css(e,pos(P_({left:'110px',top:250+i*250+'px',width:'1060px'},{left:'70px',top:560+i*250+'px',width:'470px',padding:'18px 22px'})));return e;});
+  s.render=(lt,d)=>{rise(ttl,lt/.45);const p=spring(lt-.3,1.3,.8);css(P,{opacity:clamp(p*2),transform:`translateY(${(1-p)*160}px)`});ok.style.opacity=eo((lt-1)/.4);
+    tl.forEach((e,i)=>{const q=spring(lt-.5-i*.5,1.5,.75);css(e,{opacity:clamp(q*1.5),transform:`translateX(${(1-q)*-120}px)`});const r=R[i];const v=Math.round(lerp(r[1],r[2],eo((lt-1.6-i*.6)/1)));e.querySelector('.b').textContent=v;});
+    c.style.transform=`scale(${1+lt*0.004})`;};})();
+// seg12 SEARCH CONSOLE (16:9 only)
+(function(){const s=scene(12);const c=s.cam;
+  const chip=chipAt(c,'SU UN SITO VERO','#163a2a','#c9f0dc',P_(110,70),P_(120,420),30);
+  const ttl=maskText(c,'Chiedo a Google di ricontrollare','h',pos(P_({left:'110px',top:'200px',fontSize:'76px'},{left:'70px',top:'500px',fontSize:'60px',width:'960px'})));
+  const path=['Search Console','Sicurezza e azioni manuali','Problemi di sicurezza','Richiedi una revisione'];
+  const rows=path.map((x,i)=>{const e=el('div','card',c,`<div class="h" style="font-size:${P_(44,44)}px">${x}</div>`);css(e,pos(P_({left:110+i*440+'px',top:'420px',width:'400px',padding:'30px 28px',minHeight:'190px'},{left:'60px',top:620+i*165+'px',width:'960px',padding:'24px 32px'})));return e;});
+  const note=el('div','',c,'Solo quando il sito è pulito: altrimenti Google respinge la richiesta.');css(note,pos(P_({left:'110px',top:'700px',fontSize:'34px',color:'#9fc9b3',fontWeight:600},{left:'70px',top:'1290px',fontSize:'32px',color:'#9fc9b3',fontWeight:600,width:'940px'})));
+  s.render=(lt,d)=>{chip.style.opacity=eo(lt/.3);rise(ttl,(lt-.1)/.45);rows.forEach((e,i)=>{const q=spring(lt-.7-i*.45,1.5,.72);css(e,{opacity:clamp(q*2),transform:`translateY(${(1-q)*80}px)`});});
+    note.style.opacity=eo((lt-d*.6)/.4);c.style.transform=`scale(${1+lt*0.004})`;};})();
+// CTA card
+const CTA=el('div','scene',st);CTA.cam=el('div','cam',CTA);el('div','bg',CTA.cam);CTA.style.zIndex=10;
+(function(){const c=CTA.cam;const fs=V?300:330;
+  const face=el('div','',c);css(face,{position:'absolute',width:fs+'px',height:fs+'px',borderRadius:'50%',border:'8px solid #20a86e',background:'url(face.jpg) center 22%/cover',left:V?'390px':'130px',top:V?'300px':'280px'});
+  const h=maskText(c,'Vuoi che lo sistemi io?','h',V?{position:'absolute',left:'70px',top:'625px',fontSize:'82px'}:{position:'absolute',left:'560px',top:'110px',fontSize:'86px'});
+  const steps=[['1','Scrivimi cosa non funziona sul tuo sito'],['2','Analizzo il problema'],['3','Lo risolvo dopo il tuo ok']];
+  const rows=steps.map((x,i)=>{const r=el('div','row',c,`<div class="tick" style="width:58px;height:58px;font-size:30px">${x[0]}</div><div style="font-size:${V?42:42}px;font-weight:600">${x[1]}</div>`);css(r,V?{position:'absolute',left:'70px',top:745+i*80+'px'}:{position:'absolute',left:'560px',top:250+i*84+'px'});return r;});
+  const gift=el('div','',c,'+ 1 mese di assistenza gratuita sul lavoro fatto');css(gift,{position:'absolute',background:'#163a2a',border:'3px solid #20a86e',borderRadius:'16px',padding:'16px 22px',fontSize:V?'38px':'38px',fontWeight:800,left:V?'70px':'560px',top:V?'990px':'520px',width:V?'940px':'auto'});
+  const cts=[['WHATSAPP','+39 351 110 9010'],['PRENOTA ONLINE','crescitadigitaleitalia.com'],['EMAIL','crescitadigitaleitaly@gmail.com']];
+  const crs=cts.map((x,i)=>{const r=el('div','row',c,`<span class="chip" style="background:#20a86e;color:#06170f;font-size:24px;padding:6px 16px">${x[0]}</span><span style="font-size:${V?40:40}px;font-weight:600">${x[1]}</span>`);css(r,V?{position:'absolute',left:'70px',top:1110+i*72+'px'}:{position:'absolute',left:'560px',top:660+i*78+'px'});return r;});
+  CTA.render=(lt,d)=>{const B=T.ctaBeats.map(b=>b-T.cta);const fp=spring(lt-.1,1.3,.7);face.style.transform=`scale(${fp})`;rise(h,(lt-B[0]+.1)/.45);
+    rows[0].style.opacity=eo((lt-B[2]+.2)/.3);rows[1].style.opacity=eo((lt-B[3]+.1)/.3);rows[2].style.opacity=eo((lt-B[4]+.1)/.3);
+    rows.forEach((r,i)=>r.style.transform=`translateX(${(1-eo((lt-[B[2],B[3],B[4]][i]+.2)/.4))*60}px)`);gift.style.opacity=eo((lt-B[5]+.1)/.35);gift.style.transform=`scale(${lerp(.92,1,eo((lt-B[5]+.1)/.35))})`;
+    crs.forEach((r,i)=>{const p=eo((lt-B[1]-i*.25)/.35);r.style.opacity=p;r.style.transform=`translateY(${(1-p)*30}px)`;});c.style.transform=`scale(${1+lt*0.002})`;};})();
+// ---------- seek ----------
+const SEQ=T.scenes.map(s=>({el:SC[s.seg],start:s.start,end:s.end}));SEQ.push({el:CTA,start:T.cta,end:T.total+1});
+const TR=0.38;
+function wipe(e,p){e.style.clipPath=p>=1?'none':(V?`inset(${(1-eio(p))*100}% 0 0 0)`:`inset(0 0 0 ${(1-eio(p))*100}%)`);}
+let imgsReady=null;
+window.seek=async function(t){
+  if(!imgsReady){imgsReady=Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r;})));}
+  await imgsReady;
+  for(const s of SEQ){s.el.style.display='none';}
+  for(let i=0;i<SEQ.length;i++){const s=SEQ[i];const inside=t>=s.start&&t<s.end;const nextIn=i+1<SEQ.length&&t>=SEQ[i+1].start&&t<SEQ[i+1].start+TR;
+    if(inside||nextIn){s.el.style.display='block';s.el.style.zIndex=inside?11:10;const lt=t-s.start;s.el.render(lt,s.end-s.start);wipe(s.el,i==0?1:(lt)/TR);}}
+  // subtitles (EN burned in)
+  const cues=T.subEN;let cur='';for(let i=0;i<cues.length;i++){const [a,b,x]=cues[i];const nx=i+1<cues.length?cues[i+1][0]-0.05:b+.8;if(t>=a&&t<Math.min(b+.35,nx)){cur=x;break;}}
+  SUBS.textContent=cur;SUB.style.display=cur?'block':'none';
+  const inCta=t>=T.cta;FACE.style.opacity=inCta?0:1;DEMO.style.opacity=inCta?0:1;
+  // wait for any newly swapped film frames
+  await Promise.all([...document.images].filter(i=>!i.complete).map(i=>new Promise(r=>{i.onload=i.onerror=r;})));
+};
+</script></body></html>

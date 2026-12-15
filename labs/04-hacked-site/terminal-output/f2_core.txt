@@ -1,0 +1,15 @@
+$ # fresh WordPress 7.2 from downloads.wordpress.org/release/wordpress-7.2.zip
+$ rsync -a --delete fresh/wordpress/wp-admin/ wp-admin/ && rsync -a --delete fresh/wordpress/wp-includes/ wp-includes/
+wp-admin and wp-includes replaced
+$ wp core verify-checksums
+Success: WordPress installation verifies against checksums.
+$ wp plugin verify-checksums --all
+Warning: Could not retrieve the checksums for version 1.1.0 of plugin riverside-booking, skipping.
+Warning: Could not retrieve the checksums for version 1.0.0 of plugin riverside-hardening, skipping.
+Success: Verified 2 of 4 plugins (2 skipped).
+$ diff -r wp-content/plugins/riverside-booking  <project repo copy>
+identical
+$ diff -r wp-content/plugins/riverside-hardening <project repo copy>
+identical
+$ diff -r wp-content/themes/riverside-health <project repo copy>
+identical

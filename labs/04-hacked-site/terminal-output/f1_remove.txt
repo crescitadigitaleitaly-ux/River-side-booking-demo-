@@ -1,0 +1,6 @@
+$ rm wp-content/mu-plugins/wp-cache-helper.php wp-includes/class-wp-cache-handler.php wp-content/uploads/2026/12/thumb-cache.php
+removed 'wp-content/mu-plugins/wp-cache-helper.php'
+removed 'wp-includes/class-wp-cache-handler.php'
+removed 'wp-content/uploads/2026/12/thumb-cache.php'
+$ wp cron event delete wp_cache_gc_hook
+Success: Deleted a total of 1 cron event.

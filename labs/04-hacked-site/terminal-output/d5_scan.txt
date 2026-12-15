@@ -1,0 +1,14 @@
+$ wp core verify-checksums
+Warning: File should not exist: wp-includes/class-wp-cache-handler.php
+Success: WordPress installation verifies against checksums.
+
+$ find wp-content/uploads -name '*.php'
+wp-content/uploads/2026/12/thumb-cache.php
+
+$ wp cron event list --fields=hook,next_run_relative,recurrence | grep -v '^wp_\(version_check\|update_\|scheduled_delete\|delete_expired\|privacy\|site_health\|https_detection\)'
+hook	next_run_relative	recurrence
+recovery_mode_clean_expired_keys	now	1 day
+delete_expired_transients	now	1 day
+wp_scheduled_auto_draft_delete	now	1 day
+wp_cache_gc_hook	now	1 hour
+rb_hourly	1 minute 56 seconds	1 hour

@@ -1,0 +1,33 @@
+// CTA card
+const CTA=el('div','scene',st);CTA.cam=el('div','cam',CTA);el('div','bg',CTA.cam);CTA.style.zIndex=10;
+(function(){const c=CTA.cam;const fs=V?300:330;
+  const face=el('div','',c);css(face,{position:'absolute',width:fs+'px',height:fs+'px',borderRadius:'50%',border:'8px solid #20a86e',background:'url(face.jpg) center 22%/cover',left:V?'390px':'130px',top:V?'300px':'280px'});
+  const h=maskText(c,'Vuoi che lo sistemi io?','h',V?{position:'absolute',left:'70px',top:'625px',fontSize:'82px'}:{position:'absolute',left:'560px',top:'110px',fontSize:'86px'});
+  const steps=[['1','Scrivimi cosa non funziona sul tuo sito'],['2','Analizzo il problema'],['3','Lo risolvo dopo il tuo ok']];
+  const rows=steps.map((x,i)=>{const r=el('div','row',c,`<div class="tick" style="width:58px;height:58px;font-size:30px">${x[0]}</div><div style="font-size:${V?42:42}px;font-weight:600">${x[1]}</div>`);css(r,V?{position:'absolute',left:'70px',top:745+i*80+'px'}:{position:'absolute',left:'560px',top:250+i*84+'px'});return r;});
+  const gift=el('div','',c,'+ 1 mese di assistenza gratuita sul lavoro fatto');css(gift,{position:'absolute',background:'#163a2a',border:'3px solid #20a86e',borderRadius:'16px',padding:'16px 22px',fontSize:V?'38px':'38px',fontWeight:800,left:V?'70px':'560px',top:V?'990px':'520px',width:V?'940px':'auto'});
+  const cts=[['WHATSAPP','+39 351 110 9010'],['PRENOTA ONLINE','crescitadigitaleitalia.com'],['EMAIL','crescitadigitaleitaly@gmail.com']];
+  const crs=cts.map((x,i)=>{const r=el('div','row',c,`<span class="chip" style="background:#20a86e;color:#06170f;font-size:24px;padding:6px 16px">${x[0]}</span><span style="font-size:${V?40:40}px;font-weight:600">${x[1]}</span>`);css(r,V?{position:'absolute',left:'70px',top:1110+i*72+'px'}:{position:'absolute',left:'560px',top:660+i*78+'px'});return r;});
+  CTA.render=(lt,d)=>{const B=T.ctaBeats.map(b=>b-T.cta);const fp=spring(lt-.1,1.3,.7);face.style.transform=`scale(${fp})`;rise(h,(lt-B[0]+.1)/.45);
+    rows[0].style.opacity=eo((lt-B[2]+.2)/.3);rows[1].style.opacity=eo((lt-B[3]+.1)/.3);rows[2].style.opacity=eo((lt-B[4]+.1)/.3);
+    rows.forEach((r,i)=>r.style.transform=`translateX(${(1-eo((lt-[B[2],B[3],B[4]][i]+.2)/.4))*60}px)`);gift.style.opacity=eo((lt-B[5]+.1)/.35);gift.style.transform=`scale(${lerp(.92,1,eo((lt-B[5]+.1)/.35))})`;
+    crs.forEach((r,i)=>{const p=eo((lt-B[1]-i*.25)/.35);r.style.opacity=p;r.style.transform=`translateY(${(1-p)*30}px)`;});c.style.transform=`scale(${1+lt*0.002})`;};})();
+// ---------- seek ----------
+const SEQ=T.scenes.map(s=>({el:SC[s.seg],start:s.start,end:s.end}));SEQ.push({el:CTA,start:T.cta,end:T.total+1});
+const TR=0.38;
+function wipe(e,p){e.style.clipPath=p>=1?'none':(V?`inset(${(1-eio(p))*100}% 0 0 0)`:`inset(0 0 0 ${(1-eio(p))*100}%)`);}
+let imgsReady=null;
+window.seek=async function(t){
+  if(!imgsReady){imgsReady=Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r;})));}
+  await imgsReady;
+  for(const s of SEQ){s.el.style.display='none';}
+  for(let i=0;i<SEQ.length;i++){const s=SEQ[i];const inside=t>=s.start&&t<s.end;const nextIn=i+1<SEQ.length&&t>=SEQ[i+1].start&&t<SEQ[i+1].start+TR;
+    if(inside||nextIn){s.el.style.display='block';s.el.style.zIndex=inside?11:10;const lt=t-s.start;s.el.render(lt,s.end-s.start);wipe(s.el,i==0?1:(lt)/TR);}}
+  // subtitles (EN burned in)
+  const cues=T.subEN;let cur='';for(let i=0;i<cues.length;i++){const [a,b,x]=cues[i];const nx=i+1<cues.length?cues[i+1][0]-0.05:b+.8;if(t>=a&&t<Math.min(b+.35,nx)){cur=x;break;}}
+  SUBS.textContent=cur;SUB.style.display=cur?'block':'none';
+  const inCta=t>=T.cta;FACE.style.opacity=inCta?0:1;DEMO.style.opacity=inCta?0:1;
+  // wait for any newly swapped film frames
+  await Promise.all([...document.images].filter(i=>!i.complete).map(i=>new Promise(r=>{i.onload=i.onerror=r;})));
+};
+</script></body></html>
